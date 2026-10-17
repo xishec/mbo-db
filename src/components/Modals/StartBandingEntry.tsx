@@ -253,6 +253,7 @@ export default function StartBandingEntry({ entryId, isDoubleBanding = false, is
   const [isBirdStatusModalOpen, setIsBirdStatusModalOpen] = useState(false);
   const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
   const [isTimeAutoFilled, setIsTimeAutoFilled] = useState(true);
+  const [isDateAutoFilled, setIsDateAutoFilled] = useState(true);
   const [reminderNotice, setReminderNotice] = useState<{
     bandId: string;
     notes: string[];
@@ -328,22 +329,29 @@ export default function StartBandingEntry({ entryId, isDoubleBanding = false, is
     setIsEntryWarningOpen(false);
     shownEntryWarningKeyRef.current = "";
     setIsTimeAutoFilled(true);
+    setIsDateAutoFilled(true);
   }, [selectedProgram?.id, selectedProgram?.defaultLocation, selectedProgram?.isMultiLocation]);
 
   useEffect(() => {
-    if (!isOpen || !isTimeAutoFilled) return;
+    if (!isOpen || (!isTimeAutoFilled && !isDateAutoFilled)) return;
 
-    const updateAutoFilledTime = () => {
-      const time = new Date().toTimeString().slice(0, 5);
-      setFormData((prev) => (prev.time === time ? prev : { ...prev, time }));
+    const updateAutoFilledDateTime = () => {
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 5);
+      const date = getLocalDateString(now);
+      setFormData((prev) => ({
+        ...prev,
+        ...(isTimeAutoFilled && prev.time !== time ? { time } : {}),
+        ...(isDateAutoFilled && prev.date !== date ? { date } : {}),
+      }));
     };
 
-    updateAutoFilledTime();
+    updateAutoFilledDateTime();
     let intervalId: ReturnType<typeof setInterval> | undefined;
     const timeoutId = setTimeout(
       () => {
-        updateAutoFilledTime();
-        intervalId = setInterval(updateAutoFilledTime, 60_000);
+        updateAutoFilledDateTime();
+        intervalId = setInterval(updateAutoFilledDateTime, 60_000);
       },
       60_000 - (Date.now() % 60_000)
     );
@@ -352,7 +360,7 @@ export default function StartBandingEntry({ entryId, isDoubleBanding = false, is
       clearTimeout(timeoutId);
       if (intervalId) clearInterval(intervalId);
     };
-  }, [isOpen, isTimeAutoFilled]);
+  }, [isOpen, isTimeAutoFilled, isDateAutoFilled]);
 
   const bandId = useMemo(() => {
     if (formData.bandGroup.length === 7 && formData.bandLastTwoDigits.length === 2) {
@@ -730,26 +738,32 @@ export default function StartBandingEntry({ entryId, isDoubleBanding = false, is
       date: {
         value: dateParts[0] ?? "",
         maxLen: 4,
-        onUpdate: (value) =>
+        onUpdate: (value) => {
+          setIsDateAutoFilled(false);
           setFormData((prev) => ({
             ...prev,
             date: `${value}-${dateParts[1] ?? ""}-${dateParts[2] ?? ""}`.replace(/-+$/, ""),
-          })),
+          }));
+        },
       },
       "date-month": {
         value: dateParts[1] ?? "",
         maxLen: 2,
-        onUpdate: (value) =>
+        onUpdate: (value) => {
+          setIsDateAutoFilled(false);
           setFormData((prev) => ({
             ...prev,
             date: `${dateParts[0] ?? ""}-${value}-${dateParts[2] ?? ""}`.replace(/-+$/, ""),
-          })),
+          }));
+        },
       },
       "date-day": {
         value: dateParts[2] ?? "",
         maxLen: 2,
-        onUpdate: (value) =>
-          setFormData((prev) => ({ ...prev, date: `${dateParts[0] ?? ""}-${dateParts[1] ?? ""}-${value}` })),
+        onUpdate: (value) => {
+          setIsDateAutoFilled(false);
+          setFormData((prev) => ({ ...prev, date: `${dateParts[0] ?? ""}-${dateParts[1] ?? ""}-${value}` }));
+        },
       },
       time: {
         value: timeParts[0] ?? "",
@@ -1131,6 +1145,7 @@ export default function StartBandingEntry({ entryId, isDoubleBanding = false, is
       const nextTime = now.toTimeString().slice(0, 5);
 
       setIsTimeAutoFilled(true);
+      setIsDateAutoFilled(true);
       setFormData((prev) => ({
         ...prev,
         net: "",
@@ -1190,6 +1205,7 @@ export default function StartBandingEntry({ entryId, isDoubleBanding = false, is
     setLastBandId("");
     setEntryMessage(null);
     setIsTimeAutoFilled(true);
+    setIsDateAutoFilled(true);
     inputRefs.current.get("net")?.focus();
   }, [selectedProgram?.id, selectedProgram?.defaultLocation, selectedProgram?.isMultiLocation]);
 
