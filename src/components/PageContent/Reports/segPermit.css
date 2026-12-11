@@ -1,0 +1,51 @@
+.seg-permit-report {
+  color: #111;
+  background: white;
+  font-family: "Times New Roman", serif;
+  font-size: 12pt;
+  line-height: 1.35;
+}
+
+.seg-permit-sheet {
+  padding: 36px;
+  border: 1px solid #ddd;
+  margin-bottom: 16px;
+}
+
+.seg-permit-report header { text-align: center; }
+.seg-permit-report h1, .seg-permit-report h2 { font-size: 13pt; font-weight: bold; margin-bottom: 8px; }
+.seg-permit-report h2 { margin-top: 16px; }
+.seg-permit-report h3 { font-weight: bold; margin: 20px 0 12px; }
+.seg-permit-report p { margin-bottom: 12px; }
+.seg-permit-prose { white-space: pre-wrap; }
+.seg-permit-report figure { text-align: center; margin: 20px 0; }
+.seg-permit-report figure img { width: 240px; max-width: 100%; height: auto; margin: 0 auto 12px; }
+.seg-permit-report figcaption { font-size: 10pt; }
+.seg-permit-report table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+.seg-permit-report th, .seg-permit-report td { padding: 9px 6px; text-align: center; }
+.seg-permit-report th:first-child, .seg-permit-report td:first-child { text-align: left; }
+.seg-permit-report thead { border-top: 2px solid; border-bottom: 1px solid; }
+.seg-permit-report tfoot { border-top: 2px solid; font-weight: bold; }
+.seg-permit-count-note { font-size: 10pt; }
+.seg-permit-print { display: none; }
+
+@page seg-permit {
+  size: letter;
+  margin: 18mm;
+}
+
+@media (max-width: 640px) {
+  .seg-permit-sheet { padding: 16px; }
+  .seg-permit-report { font-size: 10pt; }
+  .seg-permit-report th, .seg-permit-report td { padding: 8px 3px; }
+}
+
+@media print {
+  body:has(> .seg-permit-print) > :not(.seg-permit-print) { display: none !important; }
+  .seg-permit-print { display: block; }
+  .seg-permit-print .seg-permit-sheet { page: seg-permit; padding: 0; border: 0; margin: 0; break-after: page; }
+  .seg-permit-print .seg-permit-sheet:last-child { break-after: auto; }
+  .seg-permit-print .seg-permit-report { font-size: 12pt; }
+  .seg-permit-print figure, .seg-permit-print tr { break-inside: avoid; }
+  .seg-permit-print thead { display: table-header-group; }
+}

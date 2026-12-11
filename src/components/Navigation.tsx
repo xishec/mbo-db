@@ -186,6 +186,7 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                   "volunteers",
                   "bands",
                   "reports",
+                  "seg-permit",
                   "funstats",
                   "trends",
                 ].includes(activePage)}
@@ -202,6 +203,7 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                         "volunteers",
                         "bands",
                         "reports",
+                        "seg-permit",
                         "funstats",
                         "trends",
                       ].includes(activePage)
@@ -231,6 +233,7 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                 <DropdownItem key="bands">Bands</DropdownItem>
                 <DropdownItem key="funstats">Fun Stats</DropdownItem>
                 <DropdownItem key="reports">Program Report</DropdownItem>
+                <DropdownItem key="seg-permit">SEG Permit</DropdownItem>
                 <DropdownItem key="trends">Trends</DropdownItem>
               </DropdownMenu>
             </Dropdown>
@@ -542,6 +545,20 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                 }}
               >
                 Program Report
+              </Link>
+            </NavbarMenuItem>
+            <NavbarMenuItem>
+              <Link
+                className="w-full"
+                color={activePage === "seg-permit" ? "primary" : "foreground"}
+                size="lg"
+                onPress={() => {
+                  selectProgram(null);
+                  onPageChange("seg-permit");
+                  setIsMenuOpen(false);
+                }}
+              >
+                SEG Permit
               </Link>
             </NavbarMenuItem>
             <NavbarMenuItem>

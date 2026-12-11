@@ -40,6 +40,7 @@ const VALID_PAGES = new Set([
   "bands",
   "funstats",
   "reports",
+  "seg-permit",
   "trends",
 ]);
 const PUBLIC_PAGES = new Set(["trends"]);
