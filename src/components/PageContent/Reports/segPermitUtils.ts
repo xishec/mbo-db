@@ -1,7 +1,6 @@
 import { BirdEventType, type BandResetsMap, type BirdEvent, type ProgramsMap, type SpeciesAliasesMap } from "../../../types";
 import { isActiveBirdEvent } from "../../../stores/derive";
 import { getSpeciesDisplayCode, resolveSpeciesKey } from "../../../types/species";
-import { stringifyCsv } from "../../../utils/csv";
 
 export const SEG_SPECIES = [
   { code: "AMCR", name: "Corneille d’Amérique" },
@@ -21,7 +20,7 @@ export const SEG_SPECIES = [
   { code: "MERL", name: "Faucon émerillon" },
   { code: "NHOW", name: "Chouette épervière" },
   { code: "NOHA", name: "Busard Saint-Martin" },
-  { code: "NSWO", name: "Petite Nyctale" },
+  { code: "NSWO", name: "Petite nyctale" },
   { code: "RLHA", name: "Buse pattue" },
   { code: "RSHA", name: "Buse à épaulettes" },
   { code: "RTHA", name: "Buse à queue rousse" },
@@ -59,7 +58,7 @@ export function buildSEGReport(
   };
   const bySpecies = new Map([...summary, falconSummary].map((row) => [resolveSpeciesKey(row.code, aliases), row]));
   const captures: BirdEvent[] = [];
-  let missingLocationCount = 0;
+  const missingLocationEvents: BirdEvent[] = [];
 
   for (const event of events) {
     if (!event.date.startsWith(`${year}-`) || !CAPTURE_TYPES.has(event.birdEventType)) continue;
@@ -67,7 +66,7 @@ export function buildSEGReport(
     const row = bySpecies.get(resolveSpeciesKey(event.species, aliases));
     if (!row) continue;
     const location = getSEGLocation(event, programs);
-    if (!location) missingLocationCount++;
+    if (!location) missingLocationEvents.push(event);
     if (location !== (row === falconSummary ? "UDEM" : "MBO")) continue;
 
     captures.push(event);
@@ -77,7 +76,7 @@ export function buildSEGReport(
   }
 
   captures.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
-  return { captures, summary, falconSummary, missingLocationCount };
+  return { captures, summary, falconSummary, missingLocationEvents, missingLocationCount: missingLocationEvents.length };
 }
 
 export function getSEGLocation(event: BirdEvent, programs: ProgramsMap): string {
@@ -91,21 +90,27 @@ const SEG_LOCATIONS: Record<string, { city: string; latitude: string; longitude:
   UDEM: { city: "Montréal", latitude: "45,5042", longitude: "-73,615" },
 };
 
-export function buildSEGCsv(captures: BirdEvent[], programs: ProgramsMap, aliases: SpeciesAliasesMap): string {
-  const rows = captures.map((event) => {
+export function buildSEGExcelRows(captures: BirdEvent[], programs: ProgramsMap, aliases: SpeciesAliasesMap) {
+  // The Ministry examples group MBO rows by species, followed by UDEM rows.
+  const ordered = [...captures].sort((a, b) =>
+    getSEGLocation(a, programs).localeCompare(getSEGLocation(b, programs)) ||
+    resolveSpeciesKey(a.species, aliases).localeCompare(resolveSpeciesKey(b.species, aliases)) ||
+    a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.band.id.localeCompare(b.band.id)
+  );
+  return ordered.map((event) => {
     const [year, month, day] = event.date.split("-");
     const locationCode = getSEGLocation(event, programs);
     const location = SEG_LOCATIONS[locationCode];
     return [
       event.birdEventType === BirdEventType.Banded ? "C" : "R",
       year,
-      String(Number(month)),
-      String(Number(day)),
+      Number(month),
+      Number(day),
       getSpeciesDisplayCode(resolveSpeciesKey(event.species, aliases), aliases),
       event.band.id,
-      event.weight == null ? "" : String(event.weight),
-      event.wing == null ? "" : String(event.wing),
-      "", // Tarsus length is not recorded in MBO DB.
+      event.weight ?? null,
+      event.wing ?? null,
+      null, // Tarsus length is not recorded in MBO DB.
       event.bander || "",
       location?.city ?? locationCode,
       location?.latitude ?? "",
@@ -113,12 +118,4 @@ export function buildSEGCsv(captures: BirdEvent[], programs: ProgramsMap, aliase
       event.notes || "",
     ];
   });
-
-  return "\uFEFF" + stringifyCsv([
-    [
-      "ID (Capture/Recapture)", "DATE_ANNEE", "DATE_MOIS", "DATE_JOUR_JJ", "ESPECE", "No_BAGUE", "MASSE",
-      "LONG_AILE", "LONG_TARSE", "BAGUEUR", "REGION_VILLE", "LATITUDE", "LONGITUDE", "COMMENTAIRE",
-    ],
-    ...rows,
-  ]);
 }

@@ -14,8 +14,8 @@ const MemoBandGroupSelect = memo(function MemoBandGroupSelect(props: {
 }) {
   return (
     <Select
-      aria-label="Band group"
-      placeholder="Band groups"
+      aria-label="Other used band groups"
+      placeholder="Other used band groups"
       variant="bordered"
       items={props.items}
       selectedKeys={props.selectedKeys}
@@ -340,7 +340,7 @@ export default function BirdEvents() {
             <Tabs
               color="secondary"
               size="md"
-              selectedKey={pageSelectedKeys[0]}
+              selectedKey={pageSelectedKeys[0] ?? ""}
               onSelectionChange={(key) => handlePageSelectChange(key as string)}
               classNames={{
                 base: "min-w-0",

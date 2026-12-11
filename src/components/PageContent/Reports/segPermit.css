@@ -3,50 +3,66 @@
   background: white;
   font-family: "Times New Roman", serif;
   font-size: 12pt;
-  line-height: 1.35;
+  line-height: 13.8pt;
+  width: 100%;
+  max-width: 612pt;
+  margin: 0 auto;
 }
 
 .seg-permit-sheet {
-  padding: 36px;
+  padding: 72pt 90pt;
+  min-height: 792pt;
   border: 1px solid #ddd;
   margin-bottom: 16px;
 }
 
 .seg-permit-report header { text-align: center; }
-.seg-permit-report h1, .seg-permit-report h2 { font-size: 13pt; font-weight: bold; margin-bottom: 8px; }
-.seg-permit-report h2 { margin-top: 16px; }
-.seg-permit-report h3 { font-weight: bold; margin: 20px 0 12px; }
-.seg-permit-report p { margin-bottom: 12px; }
+.seg-permit-report h1, .seg-permit-report h2 { font-size: 14pt; line-height: 16pt; font-weight: bold; margin: 0; }
+.seg-permit-report h2 { margin-top: 13.8pt; }
+.seg-permit-report header > p { margin: 0; }
+.seg-permit-report h3 { font-size: 12pt; font-weight: bold; margin: 0 0 13.8pt; break-after: avoid; }
+.seg-permit-report p { margin: 0 0 13.8pt; }
 .seg-permit-prose { white-space: pre-wrap; }
-.seg-permit-report figure { text-align: center; margin: 20px 0; }
-.seg-permit-report figure img { width: 240px; max-width: 100%; height: auto; margin: 0 auto 12px; }
-.seg-permit-report .seg-permit-udem-map img { width: 320px; }
-.seg-permit-report figcaption { font-size: 10pt; }
-.seg-permit-report table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-.seg-permit-report th, .seg-permit-report td { padding: 9px 6px; text-align: center; }
-.seg-permit-report th:first-child, .seg-permit-report td:first-child { text-align: left; }
-.seg-permit-report thead { border-top: 2px solid; border-bottom: 1px solid; }
-.seg-permit-report tfoot { border-top: 2px solid; font-weight: bold; }
-.seg-permit-count-note { font-size: 10pt; }
+.seg-permit-report figure { margin: 13.5pt 0 13.8pt; }
+.seg-permit-report figure img { width: 209pt; max-width: 100%; height: 213pt; margin: 0 auto; }
+.seg-permit-report figcaption { font-size: 12pt; margin-top: 13.8pt; }
+.seg-permit-report .seg-permit-udem-sheet header { padding-top: 13.8pt; }
+.seg-permit-report .seg-permit-udem-sheet h2 { margin: 0; }
+.seg-permit-report .seg-permit-udem-map { margin: 30pt 0 27.6pt; }
+.seg-permit-report .seg-permit-udem-map img { width: 276pt; height: 176pt; }
+.seg-permit-report table { table-layout: fixed; width: 354.6pt; max-width: 100%; border-collapse: collapse; margin: 0 auto 27.6pt; }
+.seg-permit-report th, .seg-permit-report td { text-align: center; }
+.seg-permit-report th:first-child, .seg-permit-report td:first-child { text-align: left; border-right: 1pt solid; }
+.seg-permit-report th:first-child { width: 44.1%; }
+.seg-permit-report th:nth-child(2) { width: 18.1%; }
+.seg-permit-report th:nth-child(3) { width: 20%; }
+.seg-permit-report thead { border-top: 1.5pt solid; border-bottom: 0.75pt solid; }
+.seg-permit-report th { height: 37.5pt; padding: 0 3.8pt; vertical-align: middle; }
+.seg-permit-report td { padding: 12.8pt 3.8pt 6.4pt; }
+.seg-permit-report tfoot { border-top: 1.5pt solid; font-weight: bold; }
+.seg-permit-report tfoot th, .seg-permit-report tfoot td { height: auto; padding: 12.8pt 3.8pt 4.1pt; }
 .seg-permit-print { display: none; }
 
 @page seg-permit {
   size: letter;
-  margin: 18mm;
+  margin: 72pt 90pt;
 }
 
 @media (max-width: 640px) {
-  .seg-permit-sheet { padding: 16px; }
-  .seg-permit-report { font-size: 10pt; }
+  .seg-permit-sheet { padding: 24px 16px; min-height: auto; }
+  .seg-permit-report { font-size: 10pt; line-height: 1.15; }
+  .seg-permit-report figure img { height: auto; }
+  .seg-permit-report figcaption { font-size: 10pt; }
   .seg-permit-report th, .seg-permit-report td { padding: 8px 3px; }
 }
 
 @media print {
   body:has(> .seg-permit-print) > :not(.seg-permit-print) { display: none !important; }
   .seg-permit-print { display: block; }
-  .seg-permit-print .seg-permit-sheet { page: seg-permit; padding: 0; border: 0; margin: 0; break-after: page; }
+  .seg-permit-print .seg-permit-sheet { page: seg-permit; padding: 0; border: 0; margin: 0; min-height: 0; break-after: page; }
   .seg-permit-print .seg-permit-sheet:last-child { break-after: auto; }
-  .seg-permit-print .seg-permit-report { font-size: 12pt; }
+  .seg-permit-print .seg-permit-report { font-size: 12pt; max-width: none; }
   .seg-permit-print figure, .seg-permit-print tr { break-inside: avoid; }
   .seg-permit-print thead { display: table-header-group; }
+  .seg-permit-print tfoot { display: table-row-group; }
 }
