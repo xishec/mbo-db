@@ -11,15 +11,12 @@ import { modalInputProps } from "../../Modals/modalDefaults";
 import ModalShell, { ModalBodyShell, ModalFooterShell, ModalHeaderShell } from "../../Modals/ModalShell";
 import PageHeader from "../PageHeader";
 import { showPersistentErrorToast } from "../../../utils/toast";
-import { buildSEGReport, SEG_SPECIES, type SEGSpeciesSummary } from "./segPermitUtils";
+import { buildSEGReport, buildSEGReportText, getSEGReportDETs, SEG_SPECIES, type SEGSpeciesSummary } from "./segPermitUtils";
 import "./segPermit.css";
 
 const BirdEventsTable = lazy(() => import("../Programs/Captures/BirdEventsTable"));
 
-const DEFAULT_PASSERINE_METHODS = "Pour les passereaux, nous avons capturé les oiseaux à l’aide de 16 filets japonais de 12 mètres de long avec des mailles de 30mm. Les filets sont passifs, aucun leurre audio n’a été utilisé.";
-const DEFAULT_OWL_METHODS = "Le projet de suivi de la petite nyctale a eu lieu du 28 septembre au 6 novembre lorsqu’une bagueuse était disponible et que les conditions météorologiques le permettaient. Nous avons capturé les oiseaux à l’aide de 5 filets japonais de 12 mètres de long avec des mailles de 60mm. Un leurre audio du chant de la petite nyctale a été utilisé toute la durée de l’ouverture des filets.";
-const DEFAULT_FALCON_METHODS = "Quatre jeunes faucons furent bagués à la tour de l’université de Montréal le 5 juin 2024. Des bagues de couleur noir avec l’écriture blanche leurs a aussi été installé afin de mieux les identifier avec un appareil photo ou des jumelles. Les jeunes furent pesé seulement.";
-const DEFAULT_FALCON_NO_CAPTURES = "Aucun jeune faucon ne fut bagué cette année. La nichée n’a pas eu de succès.";
+type ReportText = ReturnType<typeof buildSEGReportText>;
 
 function SummaryTable({ rows }: { rows: SEGSpeciesSummary[] }) {
   const totals = rows.reduce((sum, row) => ({
@@ -52,13 +49,10 @@ export default function SEGPermit() {
   const bandResetsMap = useAppStore((state) => state.bandResetsMap);
   const aliases = useAppStore((state) => state.speciesAliasesMap);
   const programs = useAppStore((state) => state.programsMap);
+  const detsByDate = useAppStore((state) => state.DETsByDateMap);
   const currentYear = String(new Date().getFullYear());
   const [year, setYear] = useState(currentYear);
-  const [permitNumber, setPermitNumber] = useState("2025-03-26-3910-06-S-G");
-  const [passerineMethods, setPasserineMethods] = useState(DEFAULT_PASSERINE_METHODS);
-  const [owlMethods, setOwlMethods] = useState(DEFAULT_OWL_METHODS);
-  const [mortality, setMortality] = useState("Aucune blessure ni mortalité n’est survenue.");
-  const [falconMethodsOverride, setFalconMethods] = useState<string | null>(null);
+  const [textEdits, setTextEdits] = useState<Record<string, Partial<ReportText>>>({});
   const [isExporting, setIsExporting] = useState(false);
   const [isMissingLocationsOpen, setIsMissingLocationsOpen] = useState(false);
 
@@ -69,18 +63,26 @@ export default function SEGPermit() {
         values.add(event.date.slice(0, 4));
       }
     }
+    for (const date of Object.keys(detsByDate)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) values.add(date.slice(0, 4));
+    }
     return Array.from(values).sort((a, b) => b.localeCompare(a));
     // The event Map is mutable; its version invalidates this memo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, bandResetsMap, currentYear]);
+  }, [version, bandResetsMap, currentYear, detsByDate]);
 
-  const { captures, summary, falconSummary, missingLocationEvents, missingLocationCount } = useMemo(
+  const { captures, summary, missingLocationEvents, missingLocationCount } = useMemo(
     () => buildSEGReport(birdEventsStore.getAll().values(), year, bandResetsMap, aliases, programs),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, year, bandResetsMap, aliases, programs]
   );
 
-  const falconMethods = falconMethodsOverride ?? (falconSummary.total > 0 ? DEFAULT_FALCON_METHODS : DEFAULT_FALCON_NO_CAPTURES);
+  const dets = useMemo(() => getSEGReportDETs(detsByDate, year, programs), [detsByDate, year, programs]);
+  const defaultText = useMemo(() => buildSEGReportText(captures, year, aliases, dets, programs), [captures, year, aliases, dets, programs]);
+  const { permitNumber, passerineMethods, owlMethods, specimenSummary, biologicalData, mortality, falconMethods } = { ...defaultText, ...textEdits[year] };
+  const editText = (field: keyof ReportText, value: string) => {
+    setTextEdits((previous) => ({ ...previous, [year]: { ...previous[year], [field]: value } }));
+  };
 
   const downloadExcel = async () => {
     setIsExporting(true);
@@ -114,6 +116,7 @@ export default function SEGPermit() {
         <header>
           <h1>Rapport des activités concernant le permis scientifique</h1>
           <p>{permitNumber}</p>
+          <p>Année {year}</p>
           <h2>OBSERVATOIRE D’OISEAUX DE MCGILL</h2>
         </header>
         <figure>
@@ -124,13 +127,13 @@ export default function SEGPermit() {
         <p className="seg-permit-prose">{passerineMethods}</p>
         <p className="seg-permit-prose">{owlMethods}</p>
         <h3>Liste et nombre des spécimens</h3>
-        <p>Le nombre d’individu bagué et recapturé pour chaque espèce est résumé dans le tableau 1. Les données brutes sont disponibles dans le fichier Excel.</p>
+        <p className="seg-permit-prose">{specimenSummary}</p>
       </section>
       <section className="seg-permit-sheet">
-        <h3>Tableau 1. Nombre d’individus capturés par espèce à l’OOM</h3>
+        <h3>Tableau 1. Nombre de captures par espèce à l’OOM</h3>
         <SummaryTable rows={summary.filter((row) => row.total > 0).sort((a, b) => a.name.localeCompare(b.name, "fr"))} />
         <h3>Données biologiques enregistrées</h3>
-        <p>Âge, sexe (dans certains cas), mesure de l’aile et poids.</p>
+        <p className="seg-permit-prose">{biologicalData}</p>
         <h3>Mortalité</h3>
         <p className="seg-permit-prose">{mortality}</p>
       </section>
@@ -185,18 +188,22 @@ export default function SEGPermit() {
       <details className="rounded-lg border border-default-200 p-4">
         <summary className="cursor-pointer font-medium">Report text</summary>
         <p className="my-3 text-sm text-default-600">
-          Prefilled with Cindy’s exact example wording (2025 MBO and 2024 UDEM when falcons were banded).
-          Review the permit number, dates, counts, methods and mortality for the selected year. These edits apply to this preview and PDF only.
+          Counts, capture dates and biological data come from eligible captures for {year}. Net effort comes from MBO DETs,
+          including days with no captures, and covers the station’s activity across all species. Recorded owl capture dates and DET effort dates are shown separately.
+          Fill in any missing permit details and methods manually. Mortality is left blank for you to complete.
+          Edits apply to this year’s preview and PDF for this session.
         </p>
         <div className="grid gap-4">
-          <Input {...modalInputProps} label="Permit number" value={permitNumber} onValueChange={setPermitNumber} />
-          <Textarea {...modalInputProps} label="Passerine methods" value={passerineMethods} onValueChange={setPasserineMethods} />
-          <Textarea {...modalInputProps} label="Owl methods" value={owlMethods} onValueChange={setOwlMethods} />
+          <Input {...modalInputProps} label="Permit number" placeholder={`Enter the permit number for ${year}`} value={permitNumber} onValueChange={(value) => editText("permitNumber", value)} />
+          <Textarea {...modalInputProps} label="Non-owl methods and effort" value={passerineMethods} onValueChange={(value) => editText("passerineMethods", value)} />
+          <Textarea {...modalInputProps} label="Owl methods" value={owlMethods} onValueChange={(value) => editText("owlMethods", value)} />
+          <Textarea {...modalInputProps} label="Capture summary" value={specimenSummary} onValueChange={(value) => editText("specimenSummary", value)} />
+          <Textarea {...modalInputProps} label="Biological data" value={biologicalData} onValueChange={(value) => editText("biologicalData", value)} />
           <Textarea {...modalInputProps} label="Mortality and injuries" placeholder="Describe any incidents, or confirm that there were none."
-            value={mortality} onValueChange={setMortality} />
+            value={mortality} onValueChange={(value) => editText("mortality", value)} />
           <Textarea {...modalInputProps} label="UDEM peregrine methods and notes"
             placeholder="Describe the banding dates, methods and colour bands for this year."
-            value={falconMethods} onValueChange={setFalconMethods} />
+            value={falconMethods} onValueChange={(value) => editText("falconMethods", value)} />
         </div>
       </details>
       <p className="text-sm text-default-600">
