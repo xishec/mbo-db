@@ -20,6 +20,7 @@
 .seg-permit-prose { white-space: pre-wrap; }
 .seg-permit-report figure { text-align: center; margin: 20px 0; }
 .seg-permit-report figure img { width: 240px; max-width: 100%; height: auto; margin: 0 auto 12px; }
+.seg-permit-report .seg-permit-udem-map img { width: 320px; }
 .seg-permit-report figcaption { font-size: 10pt; }
 .seg-permit-report table { width: 100%; border-collapse: collapse; margin: 20px 0; }
 .seg-permit-report th, .seg-permit-report td { padding: 9px 6px; text-align: center; }

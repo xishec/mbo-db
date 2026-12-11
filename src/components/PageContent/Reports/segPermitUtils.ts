@@ -4,14 +4,31 @@ import { getSpeciesDisplayCode, resolveSpeciesKey } from "../../../types/species
 import { stringifyCsv } from "../../../utils/csv";
 
 export const SEG_SPECIES = [
+  { code: "AMCR", name: "Corneille d’Amérique" },
+  { code: "AMKE", name: "Crécerelle d’Amérique" },
+  { code: "BANO", name: "Chouette rayée" },
+  { code: "BEKI", name: "Martin-pêcheur d’Amérique" },
+  { code: "BHCO", name: "Vacher à tête brune" },
+  { code: "BLJA", name: "Geai bleu" },
+  { code: "BWHA", name: "Petite Buse" },
+  { code: "CAJA", name: "Mésangeai du Canada" },
+  { code: "COGR", name: "Quiscale bronzé" },
+  { code: "COHA", name: "Épervier de Cooper" },
+  { code: "EASO", name: "Petit-duc maculé" },
+  { code: "EUST", name: "Étourneau sansonnet (introduit)" },
+  { code: "HOSP", name: "Moineau domestique (introduit)" },
+  { code: "LEOW", name: "Hibou moyen-duc" },
+  { code: "MERL", name: "Faucon émerillon" },
+  { code: "NHOW", name: "Chouette épervière" },
+  { code: "NOHA", name: "Busard Saint-Martin" },
+  { code: "NSWO", name: "Petite Nyctale" },
+  { code: "RLHA", name: "Buse pattue" },
+  { code: "RSHA", name: "Buse à épaulettes" },
+  { code: "RTHA", name: "Buse à queue rousse" },
+  { code: "RUBL", name: "Quiscale rouilleux" },
   { code: "RWBL", name: "Carouge à épaulettes" },
   { code: "SSHA", name: "Épervier brun" },
-  { code: "COHA", name: "Épervier de Cooper" },
-  { code: "BLJA", name: "Geai bleu" },
-  { code: "NSWO", name: "Petite nyctale" },
-  { code: "COGR", name: "Quiscale bronzé" },
-  { code: "RUBL", name: "Quiscale rouilleux" },
-  { code: "BHCO", name: "Vacher à tête brune" },
+  { code: "YHBL", name: "Carouge à tête jaune" },
 ] as const;
 
 export interface SEGSpeciesSummary {
@@ -37,7 +54,10 @@ export function buildSEGReport(
     recaptures: 0,
     total: 0,
   }));
-  const bySpecies = new Map(summary.map((row) => [resolveSpeciesKey(row.code, aliases), row]));
+  const falconSummary: SEGSpeciesSummary = {
+    code: "PEFA", name: "Faucon pèlerin", newCaptures: 0, recaptures: 0, total: 0,
+  };
+  const bySpecies = new Map([...summary, falconSummary].map((row) => [resolveSpeciesKey(row.code, aliases), row]));
   const captures: BirdEvent[] = [];
   let missingLocationCount = 0;
 
@@ -48,7 +68,7 @@ export function buildSEGReport(
     if (!row) continue;
     const location = getSEGLocation(event, programs);
     if (!location) missingLocationCount++;
-    if (location !== "MBO") continue;
+    if (location !== (row === falconSummary ? "UDEM" : "MBO")) continue;
 
     captures.push(event);
     if (event.birdEventType === BirdEventType.Banded) row.newCaptures++;
@@ -57,7 +77,7 @@ export function buildSEGReport(
   }
 
   captures.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
-  return { captures, summary, missingLocationCount };
+  return { captures, summary, falconSummary, missingLocationCount };
 }
 
 export function getSEGLocation(event: BirdEvent, programs: ProgramsMap): string {
@@ -68,6 +88,7 @@ export function getSEGLocation(event: BirdEvent, programs: ProgramsMap): string 
 // Coordinates come from the supplied SEG workbook.
 const SEG_LOCATIONS: Record<string, { city: string; latitude: string; longitude: string }> = {
   MBO: { city: "Sainte-Anne-de-Bellevue", latitude: "45,42", longitude: "-73,94" },
+  UDEM: { city: "Montréal", latitude: "45,5042", longitude: "-73,615" },
 };
 
 export function buildSEGCsv(captures: BirdEvent[], programs: ProgramsMap, aliases: SpeciesAliasesMap): string {
