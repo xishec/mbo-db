@@ -1,15 +1,17 @@
 import { useRef, useState } from "react";
 import {
-  Button, Card, CardBody, Checkbox, Input, Progress, Select, SelectItem,
+  Button, Checkbox, Progress, Select, SelectItem,
   Table, TableBody, TableCell, TableColumn, TableHeader, TableRow,
 } from "@heroui/react";
 import { birdEventsStore } from "../../services/birdEventsStore";
 import { useActions, useAppStore } from "../../stores/useAppStore";
 import { getSpeciesDisplayCode } from "../../types/species";
+import { BIRD_STATUS_CODES, DEFAULT_BIRD_STATUS } from "../../types/birdStatus";
 import { buildBandingImport, getActiveBandEvents, isBandingEvent, type BandingImportRow } from "../../utils/bandingImport";
 import { readExcel, type ExcelRow } from "../../utils/readExcel";
 import { parseCsv } from "../../utils/csv";
 import { modalInputProps } from "../Modals/modalDefaults";
+import BirdStatusModal from "../Modals/BirdStatusModal";
 import PageHeader from "./PageHeader";
 
 export default function ImportBanding() {
@@ -30,7 +32,7 @@ export default function ImportBanding() {
   const [isReading, setIsReading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
-  const [statusInput, setStatusInput] = useState("");
+  const [isStatusPickerOpen, setIsStatusPickerOpen] = useState(false);
   const [statusOverride, setStatusOverride] = useState<string>();
   const [reviewedWarnings, setReviewedWarnings] = useState(false);
   const [error, setError] = useState("");
@@ -39,6 +41,8 @@ export default function ImportBanding() {
   const canImport = !!userId && isOnline && !isSaving && !isSyncing && pendingCount === 0;
   const errorCount = preview?.filter((row) => row.errors.length > 0).length ?? 0;
   const warningCount = preview?.filter((row) => row.warnings.length > 0).length ?? 0;
+  const currentStatus = statusOverride ?? preview?.[0]?.formData.birdStatus ?? DEFAULT_BIRD_STATUS;
+  const previewRows = preview ? [...preview].sort((left, right) => Number(right.errors.length > 0) - Number(left.errors.length > 0)) : [];
 
   const clearPreview = () => {
     setPreview(null);
@@ -51,7 +55,6 @@ export default function ImportBanding() {
     clearPreview();
     setSource(null);
     setStatusOverride(undefined);
-    setStatusInput("");
     setFilename(file?.name ?? "");
     if (!file) return;
     setIsReading(true);
@@ -81,14 +84,14 @@ export default function ImportBanding() {
   };
 
   const importRecords = async () => {
-    if (!source || !preview || !canImport || importInProgress.current) return;
+    if (!source || !preview || !canImport || errorCount > 0 || error || importInProgress.current) return;
     setError("");
     setSuccess("");
     let rows: BandingImportRow[];
     try {
       rows = buildBandingImport(source, programId, useAppStore.getState(), birdEventsStore.getAll(), statusOverride);
       setPreview(rows);
-      if (rows.some((row) => row.errors.length)) throw new Error("Correct the rows with errors before importing.");
+      if (rows.some((row) => row.errors.length)) return;
       const warningsChanged = JSON.stringify(rows.map((row) => row.warnings)) !== JSON.stringify(preview.map((row) => row.warnings));
       if (rows.some((row) => row.warnings.length) && (!reviewedWarnings || warningsChanged)) {
         setReviewedWarnings(false);
@@ -139,11 +142,7 @@ export default function ImportBanding() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 pt-4 sm:p-8 sm:pt-4">
-      <PageHeader title="Import Banding" subtitle="Add new banding records from an Excel or CSV file." />
-      <p className="text-sm text-default-600">
-        Use the supplied column format in a comma-separated .csv file or the first worksheet of an .xlsx file. Choose the program, then preview
-        the records before importing. Rows without a Band Number are skipped. Existing banding records and duplicate bands in the file are blocked.
-      </p>
+      <PageHeader title="Import Banding" subtitle="Choose a program and upload an Excel or CSV file." />
       {!canImport && !isImporting && (
         <p role="status" className="text-sm text-warning-700">
           {!userId || !isOnline ? "Sign in online to import records." : "Wait for pending captures to finish syncing before importing."}
@@ -163,80 +162,104 @@ export default function ImportBanding() {
             onChange={(event) => { void chooseFile(event.target.files?.[0]); }} />
         </div>
         <Button color="primary" variant="bordered" isLoading={isReading}
-          isDisabled={!source || !programId || busy} onPress={() => showPreview(statusOverride)}>Preview records</Button>
+          isDisabled={!source || !programId || busy} onPress={() => showPreview(statusOverride)}>Preview</Button>
       </div>
-      {source && (
-        <Card shadow="sm">
-          <CardBody className="gap-3 p-4">
-            <div>
-              <h2 className="font-semibold">Set the status for every imported record</h2>
-              <p className="text-sm text-default-600">Optional. Replaces the Bird Status column for all rows in this import.</p>
-            </div>
-            <div className="flex flex-wrap items-end gap-3">
-              <Input {...modalInputProps} label="Status code" placeholder="333" className="max-w-40" maxLength={3}
-                inputMode="numeric" value={statusInput} isDisabled={busy}
-                onValueChange={(value) => setStatusInput(value.replace(/\D/g, "").slice(0, 3))} />
-              <Button variant="bordered" isDisabled={!/^\d{3}$/.test(statusInput) || !programId || busy}
-                onPress={() => { setStatusOverride(statusInput); showPreview(statusInput); }}>Apply to all rows</Button>
+      {error && <p role="alert" className="whitespace-pre-wrap text-sm text-danger-600">{error}</p>}
+      {success && <p role="status" className="text-sm text-success-700">{success}</p>}
+      {preview && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-default-700">{preview.length} records · {errorCount} with errors · {warningCount} with warnings</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="bordered" isDisabled={busy} onPress={() => setIsStatusPickerOpen(true)}>
+                {statusOverride ? `All statuses: ${statusOverride}` : "Set all statuses"}
+              </Button>
               {statusOverride !== undefined && (
                 <Button variant="light" isDisabled={busy} onPress={() => {
                   setStatusOverride(undefined);
                   showPreview(undefined);
                 }}>Use file statuses</Button>
               )}
+              <Button color="primary" isLoading={isImporting}
+                isDisabled={!canImport || busy || !!error || errorCount > 0 || (warningCount > 0 && !reviewedWarnings)}
+                onPress={() => { void importRecords(); }}>Import {preview.length} records</Button>
             </div>
-            {statusOverride !== undefined && <p role="status" className="text-sm text-default-700">Status {statusOverride} applies to every row.</p>}
-          </CardBody>
-        </Card>
-      )}
-      {error && <p role="alert" className="whitespace-pre-wrap text-sm text-danger-600">{error}</p>}
-      {success && <p role="status" className="text-sm text-success-700">{success}</p>}
-      {preview && (
-        <>
-          <div className="text-sm text-default-700">
-            <p className="font-medium">{filename}: {preview.length} records · {errorCount} with errors · {warningCount} with warnings</p>
-            <p>Age and sex letters are converted to database codes. How Aged and How Sexed keep the supplied codes.</p>
-            <p>User Field 1 becomes notes. Other columns without a capture field, including disposition, capture method and banded leg, are also kept in notes.</p>
-            <p>Existing band group sizes are reused; other bands use size Other. Blank measurements are saved as 0.</p>
           </div>
+          {errorCount > 0 && <p role="alert" className="text-sm text-danger-600">Import blocked. Correct the {errorCount} rows with errors, then upload the file again.</p>}
+          {errorCount === 0 && warningCount > 0 && (
+            <Checkbox isSelected={reviewedWarnings} isDisabled={busy} onValueChange={(value) => {
+              setReviewedWarnings(value);
+              setError("");
+            }}>I reviewed the warnings.</Checkbox>
+          )}
+          {isImporting && <Progress aria-label="Import progress" value={savedCount} maxValue={preview.length}
+            label={`Saving ${savedCount} of ${preview.length} records…`} showValueLabel />}
           <div className="max-h-[32rem] overflow-auto rounded-xl border border-default-200">
-            <Table aria-label="Banding import preview" removeWrapper>
+            <Table aria-label="Banding import preview" removeWrapper isHeaderSticky>
               <TableHeader>
                 <TableColumn>ROW</TableColumn><TableColumn>BAND / SPECIES</TableColumn><TableColumn>DATE / TIME</TableColumn>
-                <TableColumn>STATUS</TableColumn><TableColumn>CAPTURE</TableColumn><TableColumn>CHECKS</TableColumn>
+                <TableColumn>STATUS</TableColumn><TableColumn>DETAILS</TableColumn><TableColumn>CHECKS</TableColumn>
               </TableHeader>
-              <TableBody items={preview}>
-                {(row) => (
+              <TableBody items={previewRows}>
+                {(row) => {
+                  const issues = [
+                    ...row.errors.map((text) => ({ text, className: "text-danger-600" })),
+                    ...row.warnings.map((text) => ({ text, className: "text-warning-700" })),
+                  ];
+                  return (
                   <TableRow key={row.rowNumber}>
                     <TableCell>{row.rowNumber}</TableCell>
                     <TableCell><p>{row.bandId}</p><p>{getSpeciesDisplayCode(row.formData.species, aliases)}</p></TableCell>
                     <TableCell className="whitespace-nowrap"><p>{row.formData.date}</p><p>{row.formData.time || "—"}</p></TableCell>
                     <TableCell>{row.formData.birdStatus || "—"}</TableCell>
-                    <TableCell className="min-w-64 text-xs">
-                      <p>Age {row.formData.age || "—"} ({row.formData.howAged || "—"}) · Sex {row.formData.sex || "—"} ({row.formData.howSexed || "—"})</p>
-                      <p>Wing {row.formData.wing || "—"} · Mass {row.formData.weight || "—"} · Fat {row.formData.fat || "—"} · Size {row.bandSize}</p>
-                      <p>{row.formData.bander || "—"} / {row.formData.scribe || "—"} · Net {row.formData.net || "—"} · {row.formData.location}</p>
-                      <p className="whitespace-pre-wrap">{row.formData.notes}</p>
+                    <TableCell className="text-xs">
+                      <details>
+                        <summary className="cursor-pointer whitespace-nowrap text-default-600">View</summary>
+                        <div className="min-w-64 pt-2">
+                          <p>Age {row.formData.age || "—"} ({row.formData.howAged || "—"}) · Sex {row.formData.sex || "—"} ({row.formData.howSexed || "—"})</p>
+                          <p>Wing {row.formData.wing || "—"} · Mass {row.formData.weight || "—"} · Fat {row.formData.fat || "—"} · Size {row.bandSize}</p>
+                          <p>{row.formData.bander || "—"} / {row.formData.scribe || "—"} · Net {row.formData.net || "—"} · {row.formData.location}</p>
+                          <p className="whitespace-pre-wrap">{row.formData.notes}</p>
+                        </div>
+                      </details>
                     </TableCell>
-                    <TableCell className="min-w-64 text-xs">
-                      {row.errors.map((message, index) => <p key={`error-${index}`} className="text-danger-600">{message}</p>)}
-                      {row.warnings.map((message, index) => <p key={`warning-${index}`} className="text-warning-700">{message}</p>)}
-                      {!row.errors.length && !row.warnings.length && "Ready"}
+                    <TableCell className="min-w-64 max-w-md text-xs">
+                      {issues.length ? <p className={issues[0].className}>{issues[0].text}</p> : "Ready"}
+                      {issues.length > 1 && (
+                        <details className="pt-1">
+                          <summary className="cursor-pointer text-default-600">{issues.length - 1} more</summary>
+                          {issues.slice(1).map((issue, index) => <p key={index} className={issue.className}>{issue.text}</p>)}
+                        </details>
+                      )}
                     </TableCell>
                   </TableRow>
-                )}
+                  );
+                }}
               </TableBody>
             </Table>
           </div>
-          {errorCount > 0 && <p className="text-sm text-danger-600">Correct all rows with errors in the file, then choose it again.</p>}
-          {warningCount > 0 && <Checkbox isSelected={reviewedWarnings} isDisabled={busy} onValueChange={setReviewedWarnings}>I reviewed the warnings.</Checkbox>}
-          {isImporting && <Progress aria-label="Import progress" value={savedCount} maxValue={preview.length}
-            label={`Saving ${savedCount} of ${preview.length} records…`} showValueLabel />}
-          <Button color="primary" className="self-start" isLoading={isImporting}
-            isDisabled={!canImport || busy || errorCount > 0 || (warningCount > 0 && !reviewedWarnings)}
-            onPress={() => { void importRecords(); }}>Import {preview.length} new records</Button>
+          <details className="text-sm text-default-600">
+            <summary className="cursor-pointer">Import details</summary>
+            <div className="space-y-1 pt-2">
+              <p className="break-all">{filename}</p>
+              <p>Use the supplied headers in a comma-separated CSV or the first Excel worksheet. Rows without a Band Number are skipped.</p>
+              <p>Age and sex letters are converted to database codes. How Aged and How Sexed keep the supplied codes.</p>
+              <p>User Field 1 and columns without a capture field are kept in notes.</p>
+              <p>Existing band group sizes are reused; other bands use size Other. Blank measurements are saved as 0.</p>
+            </div>
+          </details>
         </>
       )}
+      <BirdStatusModal
+        isOpen={isStatusPickerOpen}
+        onOpenChange={setIsStatusPickerOpen}
+        currentStatus={BIRD_STATUS_CODES[currentStatus] ? currentStatus : DEFAULT_BIRD_STATUS}
+        saveLabel="Apply to all"
+        onStatusChange={(status) => {
+          setStatusOverride(status);
+          showPreview(status);
+        }}
+      />
     </div>
   );
 }

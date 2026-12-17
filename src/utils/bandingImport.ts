@@ -166,7 +166,9 @@ export function buildBandingImport(
     const existingBanding = related.find(isBandingEvent);
     if (existingBanding) errors.push(`Band already has a banding record on ${existingBanding.date} in ${existingBanding.programId}.`);
     if (!errors.length) {
-      warnings.push(...validateBirdEventForm(formData, related, state.magicTable, state.speciesAliasesMap).map(({ text }) => text));
+      for (const { text, severity } of validateBirdEventForm(formData, related, state.magicTable, state.speciesAliasesMap)) {
+        (severity === "danger" ? errors : warnings).push(text);
+      }
     }
     for (const code of new Set([formData.bander, formData.scribe].filter(Boolean))) {
       if (!state.volunteersMap[code] && !state.volunteerStatsMap[code]) {

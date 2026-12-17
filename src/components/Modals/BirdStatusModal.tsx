@@ -12,9 +12,10 @@ interface BirdStatusModalProps {
   onOpenChange: (isOpen: boolean) => void;
   currentStatus: string;
   onStatusChange: (status: string) => void;
+  saveLabel?: string;
 }
 
-export default function BirdStatusModal({ isOpen, onOpenChange, currentStatus, onStatusChange }: BirdStatusModalProps) {
+export default function BirdStatusModal({ isOpen, onOpenChange, currentStatus, onStatusChange, saveLabel = "Save" }: BirdStatusModalProps) {
   // Find the group that contains the current status
   const getGroupForStatus = (status: string) => {
     const prefix = status.charAt(0);
@@ -137,7 +138,7 @@ export default function BirdStatusModal({ isOpen, onOpenChange, currentStatus, o
                 Cancel
               </Button>
               <Button {...modalPrimaryButtonProps} onPress={handleSave}>
-                Save
+                {saveLabel}
               </Button>
             </ModalFooterShell>
         </>
