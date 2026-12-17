@@ -164,9 +164,12 @@ export default function ImportBanding() {
       <div className="flex flex-wrap items-end gap-3">
         <Select {...modalInputProps} label="Program" className="max-w-sm" selectedKeys={programId ? [programId] : []}
           isDisabled={busy} onChange={(event) => { setProgramId(event.target.value); clearPreview(); }}>
-          {Object.values(programs).sort((a, b) => b.id.localeCompare(a.id)).map((program) => (
-            <SelectItem key={program.id} textValue={program.displayName || program.id}>{program.displayName || program.id}</SelectItem>
-          ))}
+          {Object.values(programs)
+            .filter((program) => program.id.startsWith("NEST"))
+            .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }))
+            .map((program) => (
+              <SelectItem key={program.id} textValue={program.displayName || program.id}>{program.displayName || program.id}</SelectItem>
+            ))}
         </Select>
         <div className="flex flex-col gap-1">
           <label htmlFor="banding-import-file" className="text-sm text-default-700">Excel or CSV file</label>
