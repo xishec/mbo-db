@@ -84,10 +84,9 @@ export function buildBandingImport(
   const seenBands = new Map<string, number>();
   const rows: BandingImportRow[] = [];
   for (const row of source.slice(headerIndex + 1)) {
-    // Empty template rows may contain a Weight Time formula with a cached zero.
-    if (!row.cells.some((value, index) => cellText(value) !== "" && !headers[index]?.startsWith("weight time"))) continue;
     const raw = (name: string) => row.cells[headers.indexOf(normalizeHeader(name))];
     const text = (name: string) => cellText(raw(name));
+    if (!text("Band Number")) continue;
     const upper = (name: string) => text(name).toUpperCase();
     const errors: string[] = [];
     const warnings: string[] = [];

@@ -142,7 +142,7 @@ export default function ImportBanding() {
       <PageHeader title="Import Banding" subtitle="Add new banding records from an Excel or CSV file." />
       <p className="text-sm text-default-600">
         Use the supplied column format in a comma-separated .csv file or the first worksheet of an .xlsx file. Choose the program, then preview
-        the records before importing. Existing banding records and duplicate bands in the file are blocked.
+        the records before importing. Rows without a Band Number are skipped. Existing banding records and duplicate bands in the file are blocked.
       </p>
       {!canImport && !isImporting && (
         <p role="status" className="text-sm text-warning-700">
