@@ -3,6 +3,7 @@ import {
   Button, Checkbox, Progress, Select, SelectItem,
   Table, TableBody, TableCell, TableColumn, TableHeader, TableRow,
 } from "@heroui/react";
+import { TrashIcon } from "@heroicons/react/24/outline";
 import { birdEventsStore } from "../../services/birdEventsStore";
 import { useActions, useAppStore } from "../../stores/useAppStore";
 import { getSpeciesDisplayCode } from "../../types/species";
@@ -73,14 +74,26 @@ export default function ImportBanding() {
     }
   };
 
-  const showPreview = (override: string | undefined) => {
-    if (!source) return;
+  const showPreview = (override: string | undefined, rows = source) => {
+    if (!rows) return;
     clearPreview();
     try {
-      setPreview(buildBandingImport(source, programId, useAppStore.getState(), birdEventsStore.getAll(), override));
+      setPreview(buildBandingImport(rows, programId, useAppStore.getState(), birdEventsStore.getAll(), override));
     } catch (error) {
       setError(error instanceof Error ? error.message : "Unable to preview these records.");
     }
+  };
+
+  const removeRow = (rowNumber: number) => {
+    if (!source || !preview || busy || importInProgress.current) return;
+    if (preview.length === 1) {
+      void chooseFile(undefined);
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
+    const remaining = source.filter((row) => row.rowNumber !== rowNumber);
+    setSource(remaining);
+    showPreview(statusOverride, remaining);
   };
 
   const importRecords = async () => {
@@ -185,7 +198,7 @@ export default function ImportBanding() {
                 onPress={() => { void importRecords(); }}>Import {preview.length} records</Button>
             </div>
           </div>
-          {errorCount > 0 && <p role="alert" className="text-sm text-danger-600">Import blocked. Correct the {errorCount} rows with errors, then upload the file again.</p>}
+          {errorCount > 0 && <p role="alert" className="text-sm text-danger-600">Import blocked. Remove the rows with errors or upload a corrected file.</p>}
           {errorCount === 0 && warningCount > 0 && (
             <Checkbox isSelected={reviewedWarnings} isDisabled={busy} onValueChange={(value) => {
               setReviewedWarnings(value);
@@ -199,6 +212,7 @@ export default function ImportBanding() {
               <TableHeader>
                 <TableColumn>ROW</TableColumn><TableColumn>BAND / SPECIES</TableColumn><TableColumn>DATE / TIME</TableColumn>
                 <TableColumn>STATUS</TableColumn><TableColumn>DETAILS</TableColumn><TableColumn>CHECKS</TableColumn>
+                <TableColumn align="end">REMOVE</TableColumn>
               </TableHeader>
               <TableBody items={previewRows}>
                 {(row) => {
@@ -231,6 +245,13 @@ export default function ImportBanding() {
                           {issues.slice(1).map((issue, index) => <p key={index} className={issue.className}>{issue.text}</p>)}
                         </details>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <Button isIconOnly size="sm" variant="light" color="danger" isDisabled={busy}
+                        aria-label={`Remove row ${row.rowNumber} from import`} title="Remove from import"
+                        onPress={() => removeRow(row.rowNumber)}>
+                        <TrashIcon className="h-4 w-4" />
+                      </Button>
                     </TableCell>
                   </TableRow>
                   );
