@@ -8,6 +8,7 @@ import { useActions, useAppStore } from "../../stores/useAppStore";
 import { getSpeciesDisplayCode } from "../../types/species";
 import { buildBandingImport, getActiveBandEvents, isBandingEvent, type BandingImportRow } from "../../utils/bandingImport";
 import { readExcel, type ExcelRow } from "../../utils/readExcel";
+import { parseCsv } from "../../utils/csv";
 import { modalInputProps } from "../Modals/modalDefaults";
 import PageHeader from "./PageHeader";
 
@@ -55,9 +56,15 @@ export default function ImportBanding() {
     if (!file) return;
     setIsReading(true);
     try {
-      setSource(await readExcel(file));
+      if (/\.csv$/i.test(file.name)) {
+        setSource(parseCsv(await file.text()).map((cells, index) => ({ rowNumber: index + 1, cells })));
+      } else if (/\.xlsx$/i.test(file.name)) {
+        setSource(await readExcel(file));
+      } else {
+        throw new Error("Choose an .xlsx or .csv file. Save older Excel files as .xlsx or CSV first.");
+      }
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Unable to read the workbook.");
+      setError(error instanceof Error ? error.message : "Unable to read the file.");
     } finally {
       setIsReading(false);
     }
@@ -132,9 +139,9 @@ export default function ImportBanding() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 pt-4 sm:p-8 sm:pt-4">
-      <PageHeader title="Import Banding" subtitle="Add new banding records from an Excel workbook." />
+      <PageHeader title="Import Banding" subtitle="Add new banding records from an Excel or CSV file." />
       <p className="text-sm text-default-600">
-        Use the supplied column format on the first worksheet of an .xlsx file. Choose the program, then preview
+        Use the supplied column format in a comma-separated .csv file or the first worksheet of an .xlsx file. Choose the program, then preview
         the records before importing. Existing banding records and duplicate bands in the file are blocked.
       </p>
       {!canImport && !isImporting && (
@@ -150,8 +157,8 @@ export default function ImportBanding() {
           ))}
         </Select>
         <div className="flex flex-col gap-1">
-          <label htmlFor="banding-import-file" className="text-sm text-default-700">Excel workbook</label>
-          <input ref={fileInput} id="banding-import-file" type="file" accept=".xlsx" disabled={busy}
+          <label htmlFor="banding-import-file" className="text-sm text-default-700">Excel or CSV file</label>
+          <input ref={fileInput} id="banding-import-file" type="file" accept=".xlsx,.csv,text/csv" disabled={busy}
             className="max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-default-100 file:px-3 file:py-2 file:text-default-900"
             onChange={(event) => { void chooseFile(event.target.files?.[0]); }} />
         </div>
@@ -175,7 +182,7 @@ export default function ImportBanding() {
                 <Button variant="light" isDisabled={busy} onPress={() => {
                   setStatusOverride(undefined);
                   showPreview(undefined);
-                }}>Use Excel statuses</Button>
+                }}>Use file statuses</Button>
               )}
             </div>
             {statusOverride !== undefined && <p role="status" className="text-sm text-default-700">Status {statusOverride} applies to every row.</p>}
@@ -221,7 +228,7 @@ export default function ImportBanding() {
               </TableBody>
             </Table>
           </div>
-          {errorCount > 0 && <p className="text-sm text-danger-600">Correct all rows with errors in Excel, then choose the file again.</p>}
+          {errorCount > 0 && <p className="text-sm text-danger-600">Correct all rows with errors in the file, then choose it again.</p>}
           {warningCount > 0 && <Checkbox isSelected={reviewedWarnings} isDisabled={busy} onValueChange={setReviewedWarnings}>I reviewed the warnings.</Checkbox>}
           {isImporting && <Progress aria-label="Import progress" value={savedCount} maxValue={preview.length}
             label={`Saving ${savedCount} of ${preview.length} records…`} showValueLabel />}

@@ -74,12 +74,12 @@ export function buildBandingImport(
   if (!program) throw new Error("Choose a program for these banding records.");
   const headerIndex = source.findIndex((row) => row.cells.some((value) => cellText(value) !== ""));
   const header = source[headerIndex];
-  if (!header) throw new Error("The worksheet is empty.");
+  if (!header) throw new Error("The file is empty.");
   const headers = header.cells.map((value) => normalizeHeader(cellText(value)));
   const missing = REQUIRED_HEADERS.filter((name) => !headers.includes(normalizeHeader(name)));
-  if (missing.length) throw new Error(`Missing columns: ${missing.join(", ")}. Put the headers on the first row of the first worksheet.`);
+  if (missing.length) throw new Error(`Missing columns: ${missing.join(", ")}. Put the headers on the first row of the file (the first worksheet for Excel).`);
   const namedHeaders = headers.filter(Boolean);
-  if (new Set(namedHeaders).size !== namedHeaders.length) throw new Error("The worksheet contains duplicate column headers.");
+  if (new Set(namedHeaders).size !== namedHeaders.length) throw new Error("The file contains duplicate column headers.");
 
   const seenBands = new Map<string, number>();
   const rows: BandingImportRow[] = [];
@@ -178,6 +178,6 @@ export function buildBandingImport(
     rows.push({ rowNumber: row.rowNumber, bandId, formData, errors, warnings,
       bandSize: state.bandGroupSizesMap[getBandGroupMapKey(band)] ?? BandSize.Other });
   }
-  if (!rows.length) throw new Error("The worksheet has no banding records.");
+  if (!rows.length) throw new Error("The file has no banding records.");
   return rows;
 }
