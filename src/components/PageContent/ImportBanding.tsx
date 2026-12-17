@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  Button, Checkbox, Progress, Select, SelectItem,
+  Autocomplete, AutocompleteItem, Button, Checkbox, Progress,
   Table, TableBody, TableCell, TableColumn, TableHeader, TableRow,
 } from "@heroui/react";
 import { TrashIcon } from "@heroicons/react/24/outline";
@@ -162,15 +162,15 @@ export default function ImportBanding() {
         </p>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <Select {...modalInputProps} label="Program" className="max-w-sm" selectedKeys={programId ? [programId] : []}
-          isDisabled={busy} onChange={(event) => { setProgramId(event.target.value); clearPreview(); }}>
+        <Autocomplete {...modalInputProps} label="Program" placeholder="Search programs" className="max-w-sm"
+          selectedKey={programId || null} isDisabled={busy}
+          onSelectionChange={(key) => { setProgramId(key ? String(key) : ""); clearPreview(); }}>
           {Object.values(programs)
-            .filter((program) => program.id.startsWith("NEST"))
             .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true }))
             .map((program) => (
-              <SelectItem key={program.id} textValue={program.displayName || program.id}>{program.displayName || program.id}</SelectItem>
+              <AutocompleteItem key={program.id} textValue={program.displayName || program.id}>{program.displayName || program.id}</AutocompleteItem>
             ))}
-        </Select>
+        </Autocomplete>
         <div className="flex flex-col gap-1">
           <label htmlFor="banding-import-file" className="text-sm text-default-700">Excel or CSV file</label>
           <input ref={fileInput} id="banding-import-file" type="file" accept=".xlsx,.csv,text/csv" disabled={busy}
