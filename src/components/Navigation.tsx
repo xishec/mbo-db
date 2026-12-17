@@ -187,6 +187,8 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                   "bands",
                   "reports",
                   "seg-permit",
+                  "banding-uploads",
+                  "import-banding",
                   "funstats",
                   "trends",
                 ].includes(activePage)}
@@ -204,6 +206,8 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                         "bands",
                         "reports",
                         "seg-permit",
+                        "banding-uploads",
+                        "import-banding",
                         "funstats",
                         "trends",
                       ].includes(activePage)
@@ -218,6 +222,7 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
               </NavbarItem>
               <DropdownMenu
                 aria-label="More pages"
+                disabledKeys={!isOnline ? ["banding-uploads", "import-banding"] : []}
                 onAction={(key) => {
                   if (!isLoading) {
                     selectProgram(null);
@@ -234,6 +239,12 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                 <DropdownItem key="funstats">Fun Stats</DropdownItem>
                 <DropdownItem key="reports">Program Report</DropdownItem>
                 <DropdownItem key="seg-permit">SEG Permit</DropdownItem>
+                <DropdownItem key="banding-uploads" description={!isOnline ? "Requires internet connection" : undefined}>
+                  Banding Uploads
+                </DropdownItem>
+                <DropdownItem key="import-banding" description={!isOnline ? "Requires internet connection" : undefined}>
+                  Import Banding
+                </DropdownItem>
                 <DropdownItem key="trends">Trends</DropdownItem>
               </DropdownMenu>
             </Dropdown>
@@ -559,6 +570,40 @@ export default function Navigation({ activePage, onPageChange, isLoading }: Navi
                 }}
               >
                 SEG Permit
+              </Link>
+            </NavbarMenuItem>
+            <NavbarMenuItem>
+              <Link
+                className="w-full"
+                color={activePage === "banding-uploads" ? "primary" : "foreground"}
+                size="lg"
+                isDisabled={!isOnline || isLoading}
+                onPress={() => {
+                  if (isOnline && !isLoading) {
+                    selectProgram(null);
+                    onPageChange("banding-uploads");
+                    setIsMenuOpen(false);
+                  }
+                }}
+              >
+                Banding Uploads {!isOnline && "(Offline)"}
+              </Link>
+            </NavbarMenuItem>
+            <NavbarMenuItem>
+              <Link
+                className="w-full"
+                color={activePage === "import-banding" ? "primary" : "foreground"}
+                size="lg"
+                isDisabled={!isOnline || isLoading}
+                onPress={() => {
+                  if (isOnline && !isLoading) {
+                    selectProgram(null);
+                    onPageChange("import-banding");
+                    setIsMenuOpen(false);
+                  }
+                }}
+              >
+                Import Banding {!isOnline && "(Offline)"}
               </Link>
             </NavbarMenuItem>
             <NavbarMenuItem>

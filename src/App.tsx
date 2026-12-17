@@ -41,6 +41,8 @@ const VALID_PAGES = new Set([
   "funstats",
   "reports",
   "seg-permit",
+  "banding-uploads",
+  "import-banding",
   "trends",
 ]);
 const PUBLIC_PAGES = new Set(["trends"]);

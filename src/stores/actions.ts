@@ -1,4 +1,4 @@
-import { get, ref, serverTimestamp, set, update } from "firebase/database";
+import { endAt, get, orderByChild, push, query, ref, serverTimestamp, set, startAt, update } from "firebase/database";
 import { signOut as firebaseSignOut } from "firebase/auth";
 import { auth, CURRENT_ENVIRONMENT, db } from "../firebase";
 import {
@@ -45,6 +45,7 @@ import {
 import { useAppStore } from "./useAppStore";
 import { buildSyncBatches } from "./syncPlan";
 import { rebuildBirdEventState } from "./rebuildAppState";
+import type { BandingUploadKind } from "../components/PageContent/Reports/bandingUploadUtils";
 
 // Mutex for serializing IndexedDB writes. Prevents concurrent
 // read-modify-write cycles from overwriting each other.
@@ -383,6 +384,52 @@ export async function runSync(showUi: boolean): Promise<boolean> {
 }
 
 export const actions = {
+  generateBandingUpload: async (kind: BandingUploadKind, startDate: string, endDate: string) => {
+    const state = useAppStore.getState();
+    const { user } = state;
+    if (!user || !state.isOnline) throw new Error("Sign in online to generate a banding upload.");
+    if (state.isSaving || state.isSyncing || state.pendingCount > 0) {
+      throw new Error("Wait for pending captures to finish syncing before generating an upload.");
+    }
+    if (!isValidDateString(startDate) || !isValidDateString(endDate) || startDate > endDate) {
+      throw new Error("Enter a valid start and end date, with the end on or after the start.");
+    }
+    const [{ getBandingUploadCaptures, BANDING_UPLOAD_TYPES }, { buildBandingUploadWorkbook }] = await Promise.all([
+      import("../components/PageContent/Reports/bandingUploadUtils"),
+      import("../components/PageContent/Reports/bandingUploadExcel"),
+    ]);
+    if (!BANDING_UPLOAD_TYPES.some((type) => type.id === kind)) throw new Error("Unknown upload type.");
+
+    // Read the indexed date range from Firebase so exports use saved records,
+    // including other users' edits, without copying the full event collection.
+    const [events, resets] = await Promise.all([
+      get(query(ref(db, `${CURRENT_ENVIRONMENT}/birdEventsMap`), orderByChild("date"), startAt(startDate), endAt(endDate))),
+      get(ref(db, `${CURRENT_ENVIRONMENT}/bandResetsMap`)),
+    ]);
+    const captures = getBandingUploadCaptures(Object.values(events.val() ?? {}), kind, startDate, endDate, resets.val() ?? {});
+    const blob = await buildBandingUploadWorkbook(kind, captures, state.speciesAliasesMap);
+    const prefix = kind.startsWith("banding-") ? "Banding" : "Recaps";
+    const markers = kind.endsWith("-aux") ? "AUX_MARKERS" : "NO_MARKERS";
+    const filename = `${prefix}_Data_Upload_${markers}_${startDate}_to_${endDate}.xlsx`;
+
+    if (!useAppStore.getState().isOnline || auth.currentUser?.uid !== user.uid) {
+      throw new Error("The connection or signed-in user changed. Reconnect and try again.");
+    }
+    // Save the generation record before offering the download. A failed history
+    // write must not leave an unrecorded export that looks successful.
+    await set(push(ref(db, `${CURRENT_ENVIRONMENT}/bandingUploadHistory`)), {
+      generatedAt: serverTimestamp(),
+      userId: user.uid,
+      userEmail: user.email || user.displayName || user.uid,
+      kind,
+      startDate,
+      endDate,
+      filename,
+      rowCount: captures.length,
+    });
+    return { blob, filename, rowCount: captures.length };
+  },
+
   signOut: async (): Promise<void> => {
     await firebaseSignOut(auth);
   },
@@ -521,7 +568,8 @@ export const actions = {
   addBirdEvent: async (
     captureData: CaptureFormData,
     bandSize: BandSize,
-    previousEventId: string | undefined
+    previousEventId: string | undefined,
+    waitForCompletion = false
   ): Promise<void> => {
     const state = useAppStore.getState();
     const {
@@ -957,9 +1005,12 @@ export const actions = {
       // Clear isSaving once both persistence and (if online) RTDB sync are
       // done, so UI gated on it (Add + button, etc) re-enables only when
       // the work is actually finished.
-      Promise.all([persistTail, syncTail]).finally(() => {
+      const completion = Promise.all([persistTail, syncTail]).finally(() => {
         useAppStore.setState({ isSaving: false });
       });
+      // Bulk imports save sequentially so persistence and index updates from
+      // one capture finish before the next capture starts.
+      if (waitForCompletion) await completion;
       logger.info("AddBirdEvent", "Bird event added", {
         eventId: newBirdEvent.id,
         programId: captureData.programId,

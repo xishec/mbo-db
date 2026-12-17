@@ -12,6 +12,8 @@ const Bands = lazy(() => import("./Bands"));
 const FunStats = lazy(() => import("./FunStats"));
 const Reports = lazy(() => import("./Reports/Reports"));
 const SEGPermit = lazy(() => import("./Reports/SEGPermit"));
+const BandingUploads = lazy(() => import("./BandingUploads"));
+const ImportBanding = lazy(() => import("./ImportBanding"));
 const Trends = lazy(() => import("./Trends"));
 
 interface PageContentProps {
@@ -35,6 +37,8 @@ export default function PageContent({ activePage }: PageContentProps) {
           {activePage === "funstats" && <FunStats />}
           {activePage === "reports" && <Reports />}
           {activePage === "seg-permit" && <SEGPermit />}
+          {activePage === "banding-uploads" && <BandingUploads />}
+          {activePage === "import-banding" && <ImportBanding />}
           {activePage === "trends" && <Trends />}
         </Suspense>
       </div>
