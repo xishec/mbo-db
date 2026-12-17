@@ -266,6 +266,7 @@ export default function ImportBanding() {
               <p>Use the supplied headers in a comma-separated CSV or the first Excel worksheet. Rows without a Band Number are skipped.</p>
               <p>Age and sex letters are converted to database codes. How Aged and How Sexed keep the supplied codes.</p>
               <p>User Field 1 and columns without a capture field are kept in notes.</p>
+              <p>Disposition 8 sets species to BALO; 4 sets it to BADE. Disposition is excluded from notes.</p>
               <p>Existing band group sizes are reused; other bands use size Other. Blank measurements are saved as 0.</p>
             </div>
           </details>

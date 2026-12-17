@@ -23,7 +23,7 @@ type ImportContext = Pick<AppState,
 
 const REQUIRED_HEADERS = ["Band Number", "Species", "Banding Year", "Banding Month", "Banding Day"];
 const MAPPED_HEADERS = new Set([
-  ...REQUIRED_HEADERS, "Age", "How Aged", "Sex", "How Sexed", "Bird Status", "Location", "Bander ID", "Scribe",
+  ...REQUIRED_HEADERS, "Disposition", "Age", "How Aged", "Sex", "How Sexed", "Bird Status", "Location", "Bander ID", "Scribe",
   "Wing Chord", "Bird Weight", "Weight Time Enter or Paste Here", "Weight Time", "Fat Score",
   "Net Nest Cavity Number", "User Field 1",
 ].map(normalizeHeader));
@@ -107,8 +107,10 @@ export function buildBandingImport(
     const rawBandId = text("Band Number").replace(/[\s-]/g, "");
     const bandId = /^\d{8,9}$/.test(rawBandId) ? rawBandId.padStart(9, "0") : rawBandId;
     if (!/^\d{9}$/.test(bandId)) errors.push("Band Number must contain 9 digits (8 digits are padded with a leading zero).");
-    const species = resolveSpeciesKey(upper("Species"), state.speciesAliasesMap);
-    if (!SPECIES_MAP[species]) errors.push(`Unknown species: ${text("Species") || "(blank)"}.`);
+    const disposition = text("Disposition");
+    const speciesCode = disposition === "8" ? "BALO" : disposition === "4" ? "BADE" : upper("Species");
+    const species = resolveSpeciesKey(speciesCode, state.speciesAliasesMap);
+    if (!SPECIES_MAP[species]) errors.push(`Unknown species: ${speciesCode || "(blank)"}.`);
     const year = text("Banding Year");
     const month = text("Banding Month");
     const day = text("Banding Day");
